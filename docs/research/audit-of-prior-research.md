@@ -1,0 +1,95 @@
+# Audit of Prior Research
+
+> **Do not use as source of truth.** Exploratory research findings only. Verify every claim against current code, pinned source, or primary documentation before relying on it.
+
+**Date:** 2026-12-27
+**Inputs audited:** the 19 exploratory files dated 2026-12-27 in `docs/research/` (a 20th concurrent file, `local-sources-hex-opencode.md`, appeared during the audit and is out of scope).
+**Pins:** Strudel `/home/gec/Projects/Other/strudel` @ `b65e402`; Blood `/home/gec/Projects/Other/blood` @ `b6682ab7`, CLI `0.0.24`; project requires Blood-native, sample-free, agent-first file-based music creation with rhythm controls and stackable FX.
+**Method:** checked warning placement; read all 19 answers/contracts; verified local Strudel claims against pinned source; inspected Blood packages, docs, CLI/skill, and local toolchain; web claims were not re-fetched and are marked unverified.
+
+## Answer
+
+- **Usefulness:** strong as Strudel behavior notes, DSP/QA contracts, and agent-surface design. **Not decision-ready for the Blood-native product**: zero of 19 files mention Blood; the stack recommendation directly conflicts with the Blood constraint; sample-free scope, canonical AST, schema/version names, and master format conflict across files; one pinned-version citation is wrong and two files repeat stale Strudel docs over current source.
+- **Warnings:** **missing in 0 of 19**; all carry the warning within the first 5 lines (line 3, or line 5 in `agent-tooling-prior-art`, `licensing-and-boundaries`, `music-languages-for-agents`).
+- **Clean-room risk:** `licensing-and-boundaries.md` defines a source-blind clean room, while 10 other files explicitly inspected and quoted Strudel source. Treat those files as source-informed research, not an implementation spec.
+- **Decisions a wayfinder must resolve first:** (1) Blood-native real-time audio path vs offline render/daemon; (2) sample-free definition (strict ban vs optional samples); (3) text score canonical vs JSON AST canonical; (4) one manifest/report contract + naming/version scheme; (5) 24-bit PCM vs 32-bit float master; (6) clean-room rewrite of source-derived notes.
+
+## Evidence
+
+### 1. Warning compliance
+
+All required warnings present near the top:
+
+- Line 3: `agent-tool-contract.md`, `audio-analysis-for-agents.md`, `audition-contract.md`, `dsp-effects-routing.md`, `dsp-synthesis-techniques.md`, `engine-core-contract.md`, `evaluation-suite.md`, `file-formats-determinism.md`, `music-craft-and-ideas.md`, `native-audio-stack.md`, `rhythm-and-time.md`, `strudel-app-integration.md`, `strudel-audio-engine.md`, `strudel-docs-ecosystem.md`, `strudel-pattern-engine.md`, `strudel-scheduler-runtime.md`.
+- Line 5: `agent-tooling-prior-art.md`, `licensing-and-boundaries.md`, `music-languages-for-agents.md`.
+
+**Missing:** none.
+
+### 2. Spot-checks against pinned Strudel source
+
+| # | Claim (source file) | Pinned evidence | Result |
+|---|---|---|---|
+| 1 | Strudel is AGPL-3.0-or-later; all packages except internal `vite-plugin-bundle-audioworklet` are AGPL (`licensing-and-boundaries.md:13,30,123`) | `package.json:45`, `packages/pattern/package.json:28`, `README.md:36`; only non-AGPL package manifest is `packages/vite-plugin-bundle-audioworklet/package.json` (MIT) | Verified |
+| 2 | Strudel policy forbids LLM-authored upstream contributions, allows personal research, asks not to fork back to GitHub or use "strudel" in names (`licensing-and-boundaries.md:49-56`) | `AGENTS.md:1-10,17-28`; `POLICY.md` | Verified |
+| 3 | Pattern is `State -> Hap[]`; `queryArc` catches query exceptions, logs, and returns `[]` unless `propagateExceptions` (`strudel-pattern-engine.md:11,95`; `rhythm-and-time.md`) | `packages/pattern/pattern.mjs:38-50,405-417` | Verified |
+| 4 | Scheduler defaults: `cps=0.5`, latency 0.1 s; clock 50 ms slices, 100 ms poll, 200 ms lookahead; late ticks skipped (`rhythm-and-time.md`, `strudel-scheduler-runtime.md`) | `packages/core/cyclist.mjs:30,42-43,62-66`; `packages/core/zyklus.mjs:17-45` | Verified |
+| 5 | "Tempo is 1 cps by default" (`strudel-docs-ecosystem.md:35`) | Source default is `cps = 0.5` (`packages/core/cyclist.mjs:30`); docs page says 1 s (`website/src/pages/technical-manual/patterns.mdx:24`); `strudel-pattern-engine.md:94` already flags doc/code conflict | **Mismatch with code** (stale doc repeated as fact) |
+| 6 | Transpiler rewrites double-quoted/backtick strings to `mini(...).withMiniLocation(...)` and handles pseudo note variables/operator sugar (`strudel-docs-ecosystem.md:16`) | Current `packages/transpiler/plugin-mini.mjs:157-178` emits `m(value, offset)`; `docs/technical-manual/index.md:3` self-declares out of date; `strudel-pattern-engine.md:95` flags this | **Mismatch with code** (cites stale manual) |
+| 7 | Effects fixed order/single-use; `lpf → distort → lpf` "not expressible in one pattern" (`music-languages-for-agents.md:11,35,101,140`; `strudel-docs-ecosystem.md:37`) | Docs say single-use (`website/src/pages/learn/effects.mdx:29-30`), but source adds ordered stages via `Pattern.prototype.FX` (`packages/pattern/misc.mjs:83-114`); `strudel-audio-engine.md` `Conflicts` correctly notes fixed order *per stage* plus `FX()` stages | **Overstatement / partial mismatch**; fixed internal order remains true |
+| 8 | Filter builder emits only lowpass/highpass/bandpass (`dsp-effects-routing.md:159`) | `packages/superdough/superdough.mjs:671-782` (LP/HP/BP filters plus separate vowel formant node); no allpass/comb node | Verified |
+| 9 | Pan maps `[0,1]` to Web Audio `[-1,1]` (`dsp-effects-routing.md:299`) | `packages/superdough/superdough.mjs:858-864` (`2 * fx.pan - 1`) | Verified |
+| 10 | Reverb is a `ConvolverNode`; generated IR uses `Math.random()`; no FDN/algorithmic reverb (`dsp-effects-routing.md:244`; `file-formats-determinism.md:133`; `strudel-audio-engine.md`) | `packages/superdough/reverb.mjs:26-56`; `packages/superdough/reverbGen.mjs:133-135` | Verified |
+| 11 | Offline export uses `OfflineAudioContext`, chunked suspend/resume, WAV encoder defaults 16-bit PCM; single WAV download (`file-formats-determinism.md:134`; `strudel-scheduler-runtime.md`; `strudel-audio-engine.md`) | `packages/webaudio/webaudio.mjs:43-123,164-216,276-288`; website defaults 0–1 cycle, 48 kHz, 1024 polyphony (`website/src/repl/components/panel/ExportTab.jsx:24-35`) | Verified |
+| 12 | Sample-free synth set exists; default `s` is triangle; website prebake loads sample packs from CDN; wavetables load WAV frames from URLs (`strudel-audio-engine.md`; `dsp-synthesis-techniques.md:23`) | `packages/superdough/synth.mjs:24-30,43-83`; `packages/superdough/superdough.mjs:191-193`; `website/src/repl/prebake.mjs:9-38`; `packages/superdough/wavetable.mjs:49-65,105-128` | Verified |
+| 13 | Tauri shell registers only MIDI/OSC commands; fs allowlist `$HOME/**`; desktop MIDI bridge hardcodes `latencyMs=34` and `setTimeout`; no native audio/DSP (`file-formats-determinism.md:138,162`; `strudel-app-integration.md`) | `src-tauri/src/main.rs:32`; `src-tauri/tauri.conf.json:14-27`; `packages/desktopbridge/midibridge.mjs:14,49-55` | Verified |
+| 14 | Browser persistence uses `userPatterns` JSON in persistent settings map; user patterns import/export JSON (`file-formats-determinism.md:124`) | `website/src/settings.mjs:62,81`; `website/src/user_pattern_utils.mjs:112-149,181-216` | Verified |
+| 15 | Workspace packages inspected are all at `1.3.0` (`file-formats-determinism.md:6`) | `@strudel/core`, `mini`, `transpiler`, `pattern` are 1.3.0, but `@strudel/webaudio` and `@strudel/superdough` are **1.4.0** (`packages/webaudio/package.json:3`; `packages/superdough/package.json:3`); `strudel-audio-engine.md:6` correctly says superdough 1.4.0 | **Citation mismatch** |
+| 16 | Export checkpoints/length math and event query ranges (`rhythm-and-time.md`; `strudel-scheduler-runtime.md`) | `packages/webaudio/util.mjs:24-84,94-107`; `packages/webaudio/webaudio.mjs:228-251` | Verified |
+
+### 3. Spot-checks against pinned Blood (all absent from prior research)
+
+| Claim / capability | Blood evidence | Audit relevance |
+|---|---|---|
+| `pkg/audio` is pure-Blood, `caps: []`, zero C FFI, offline, in-memory WAV encode/decode; includes zero-alloc DSP, synth racks, score DSL, FDN reverb, filters, dynamics, pitch tools | `pkg/audio/README.md:3-12`; `pkg/audio/package.blood:1-5` | Major unconsidered reuse surface; overlaps DSP/QA research |
+| Offline renders: `bounce_raw`, `bounce`, `bounce_loop`, `bounce_stems`; no audio-device/real-time API found | `pkg/audio/score/bounce.blood:170,182,205,259`; `pkg/audio/README.md:5-6,10` | Real-time output path is unresolved in Blood-native plan |
+| Score defaults chip-friendly `target_lufs: -16.5`, `ceiling_dbtp: -2.0`; optional sample `room_air` bed; SFZ multisample parser exists | `pkg/audio/score/score.blood:25-50`; `pkg/audio/sample/sfz.blood:1-5` | Conflicts with strict sample-free policy and research delivery defaults unless policy disables them |
+| Rhythm primitives already exist: `BeatGrid`, MPC-style swing, deterministic humanized `Groove` | `pkg/audio/core/groove.blood:6,64-66` | Must be assessed against rhythm research before rebuilding |
+| Objective QA exists: BS.1770-style LUFS, true peak, LRA, clipping, seam/click checks | `pkg/audio/verify/qa.blood:20-23,230-235` | Could replace Rust/Python gate tooling; still needs EBU-vector validation |
+| MCP server core + stdio supports MCP `2026-07-28` default (plus 2025 eras); JSON-RPC package exists (early) | `pkg/mcp/README.md:14-15`; `pkg/README.md` | Agent-tool-contract MCP target is implementable in Blood but unmapped |
+| CLI/test/agent surfaces: `blood test` (seeds, replay, property/model tests), `@budget(max_heap_allocs: 0)`, `MemFs`, `--json`, `blood map --sig/--docs`, `blood guide` | `skills/blood/SKILL.md:10,44,95,144,209-216` | No Blood test/eval plan in prior research |
+| C FFI/device backend requires `ffi` declaration/`allow_ffi` grant | `docs/guide/ffi.md:1-5` | Path for real-time audio (e.g., miniaudio) exists but raises caps/clean-room/licensing questions |
+| Blood is MIT, early pre-alpha, no back-compat before 1.0; needs Clang 16+ (Linux x86-64-v3/arm64, macOS 15+ arm64) | `LICENSE:1`; `README.md:20,23,58-59` | MIT removes reuse friction for `pkg/audio`; pre-alpha/toolchain risk unassessed |
+| Local toolchain (2026-12-27): `blood 0.0.24` present; `clang`, `rustc`, `cargo`, `node`, `ffmpeg` absent | Shell `which`/`blood --version`; `native-audio-stack.md:28` noted missing clang but not Blood | Build feasibility/CI provisioning gap |
+
+## Conflicts
+
+1. **Blood-native vs Rust/cpal/web stack.** `native-audio-stack.md:11-20,246-290` recommends Rust + `cpal` + custom graph (plus `serde`, `tokio`, `egui`/Tauri); `audio-analysis-for-agents.md:30,133-136,550` and `audition-contract.md:9,120` prescribe a Rust gate stack; `licensing-and-boundaries.md:16` allowlists Rust crates; `strudel-scheduler-runtime.md` design implications assume a native engine in Rust/native terms. None mention Blood; `docs/guide/ffi.md` is the only route to an external audio device library if Blood stays the implementation language.
+2. **Sample-free definition.** `agent-tooling-prior-art.md:139` proposes "synthesis-first, optional user samples"; `file-formats-determinism.md:7` only puts sample libraries "out of scope"; against strict ban in `dsp-synthesis-techniques.md:23` ("no recorded audio assets or externally loaded sample tables"), `dsp-effects-routing.md:597` ("never load sample IRs or user WAVs"), `evaluation-suite.md:38,128` (zero sample players/external audio, `SAMPLE_ASSET_FORBIDDEN`), and `agent-tool-contract.md:101`. Blood `pkg/audio` contains SFZ/sampler/room-air features that need explicit exclusion if strict.
+3. **Canonical score vs canonical JSON AST.** `music-languages-for-agents.md:16,139,251` recommends a "canonical versioned JSON AST" / round-trip AST, while `file-formats-determinism.md:11,41` says text DSL is canonical and AST is a cached build product, "never hand-edited second copies"; `dsp-effects-routing.md:416` aligns with file-formats. `music-languages-for-agents.md:261` leaves the question open, so it cannot be treated as settled.
+4. **Schema/contract names and versions.**
+   - `audio-analysis-for-agents.md:239,265,281,518` uses `audition-report/0.1` and `audition-diff/0.1`; `audition-contract.md:7,19-20,110,132` supersedes them with `audition-contract/1.0`, `audition-report/1.0`, `audition-diff/1.0`, and `render-manifest/1.0` (`:76`). Files still reference each other as if compatible.
+   - `agent-tool-contract.md:7,23-26,113` uses envelope `v=1` and `schema://v1/...` URIs; `audition-contract.md` uses slash IDs (`*/1.0`); `engine-core-contract.md:195-202` uses camelCase manifest fields (`manifestVersion`, `renderId`, `inputHash`, `graphHash`) while `audition-contract.md:76` uses snake_case manifest inputs (`manifest_schema`, `render_id`, `input_hash`, `graph_hash`); `agent-tool-contract.md` uses camelCase.
+   - Finding code conflict: `TRUE_PEAK_CEILING` in `agent-tool-contract.md:59` vs `TRUE_PEAK_EXCEEDED` in `audition-contract.md:57,94,197` and `evaluation-suite.md:88,163`.
+5. **Master format and threshold policy.**
+   - `evaluation-suite.md:36` fixes `TP-MASTER-v1` as 24-bit PCM WAV; `file-formats-determinism.md:193` recommends 32-bit float master WAV + 24-bit FLAC (and `:81` allows 32-bit float or 24-bit PCM). Blood audio can encode both, but tests/contracts assume one.
+   - `audition-contract.md:69` makes EBU R 128 `±0.2 LU` a **fail** tolerance for `broadcast-r128@1`; `audio-analysis-for-agents.md:51` states `±0.2` is the QC *measurement* tolerance and `±1.0 LU` is allowed in practice, and `:206` warns these tolerances must not be conflated. Also leading-silence defaults differ (`0.10 s` in `audio-analysis-for-agents.md:255`/`audition-contract.md:41` vs `10 ms` in `audition-contract.md:71` for loops).
+6. **Strudel fact conflicts already inside the corpus.** `strudel-docs-ecosystem.md:35` repeats documented 1 cps default vs code 0.5 (`strudel-pattern-engine.md:94`); `strudel-docs-ecosystem.md:16` repeats outdated transpiler behavior vs source (`strudel-pattern-engine.md:95`); `music-languages-for-agents.md:11,35` calls repeat-FX "not expressible" while `strudel-audio-engine.md` `Conflicts` documents `FX()` ordered stages (`packages/pattern/misc.mjs:83-114`).
+7. **Clean-room posture vs research provenance.** `licensing-and-boundaries.md:9,15,82` requires implementation agents to see only an original spec and never Strudel source, but acknowledges other tracks read source; in fact `strudel-pattern-engine.md`, `strudel-audio-engine.md`, `strudel-app-integration.md`, `strudel-scheduler-runtime.md`, `strudel-docs-ecosystem.md`, `rhythm-and-time.md`, `file-formats-determinism.md`, `dsp-effects-routing.md`, and `dsp-synthesis-techniques.md` quote Strudel implementation details. Feeding them directly to a Blood implementation agent undermines a strict clean room and raises AGPL derivative-work exposure.
+
+## Not found
+
+- **Warnings:** no file missing the warning.
+- **Blood coverage:** no mention of Blood, `pkg/audio`, `pkg/mcp`, `pkg/jsonrpc`, `pkg/flac`, `pkg/rational`, `pkg/noise`, `pkg/verify`, `package.blood`/`workspace.blood`, `@derive`, `blood test`, or Ffi/caps in any of the 19 files.
+- **Real-time output for Blood:** no Blood audio-device/callback API found in `pkg/audio`; no prior-research plan for FFI audio I/O, WASM/WebAudio, or offline-render-plus-external-player.
+- **Project format for Blood:** no mapping between `file-formats-determinism`'s strict non-Turing DSL and Blood source/packages; Blood `pkg/audio`'s `Score` is an in-memory Blood API (`pkg/audio/score/score.blood`), not a parsed file format.
+- **Testing in Blood:** no conversion of `evaluation-suite` / audition calibration to `blood test`, property/model tests, `@budget`, seeds/replay, or CI with Clang; no decision on allowed external analyzers vs Blood-only `pkg/audio/verify`.
+- **Stackable DSP/effects in Blood:** no audit of whether Blood `pkg/audio` racks/buses support arbitrary duplicate/parallel effect graphs; research designs a graph contract from scratch.
+- **Clean-room plan:** no source-informed-to-spec rewrite plan; no licensing analysis of Blood’s MIT `pkg/audio` reuse (positive opportunity) or Blood package contributions.
+- **Web claims not re-verified in this audit:** all external web-sourced claims — MCP `2026-07-28`/Anthropic recommendations (`agent-tool-contract`), prior-art tool/star/license details (`agent-tooling-prior-art`), BS.1770-6/EBU/Spotify/AES/FFmpeg/Python/Rust crate versions and tolerances (`audio-analysis-for-agents`, `audition-contract`), crate/version/license/environment sweep (`native-audio-stack`), external project licenses/litigation summaries (`licensing-and-boundaries`), language/format docs (`music-languages-for-agents`), music-theory citations (`music-craft-and-ideas`), DSP papers (`dsp-synthesis-techniques`, `dsp-effects-routing`). Only local pinned Strudel/Blood source and local toolchain were re-verified.
+
+## References
+
+- Strudel pinned checkout `/home/gec/Projects/Other/strudel` @ `b65e402`; key files: `package.json:45`, `packages/pattern/package.json:28`, `packages/webaudio/package.json:3`, `packages/superdough/package.json:3`, `packages/pattern/pattern.mjs:38-50,405-417`, `packages/core/cyclist.mjs:30,42-43,62-66`, `packages/core/zyklus.mjs:17-45`, `packages/pattern/misc.mjs:83-114`, `packages/superdough/superdough.mjs:671-782,858-864`, `packages/superdough/reverb.mjs:26-56`, `packages/superdough/reverbGen.mjs:133-135`, `packages/superdough/synth.mjs:24-30,43-83`, `packages/superdough/wavetable.mjs:49-65,105-128`, `packages/webaudio/webaudio.mjs:43-123,164-216,276-288`, `packages/webaudio/util.mjs:24-84,94-107`, `packages/transpiler/plugin-mini.mjs:157-178`, `website/src/repl/prebake.mjs:9-38`, `website/src/repl/components/panel/ExportTab.jsx:24-35`, `website/src/settings.mjs:62,81`, `website/src/user_pattern_utils.mjs:112-149,181-216`, `website/src/pages/learn/effects.mdx:29-30`, `website/src/pages/technical-manual/patterns.mdx:24`, `docs/technical-manual/index.md:3`, `src-tauri/src/main.rs:32`, `src-tauri/tauri.conf.json:14-27`, `packages/desktopbridge/midibridge.mjs:14,49-55`, `AGENTS.md:1-10,17-28`, `POLICY.md`.
+- Blood pinned checkout `/home/gec/Projects/Other/blood` @ `b6682ab7`, CLI `0.0.24`: `LICENSE:1`, `README.md:20,23,58-59`, `pkg/audio/README.md:3-12`, `pkg/audio/package.blood:1-5`, `pkg/audio/score/score.blood:25-50`, `pkg/audio/score/bounce.blood:170,182,205,259`, `pkg/audio/sample/sfz.blood:1-5`, `pkg/audio/core/groove.blood:6,64-66`, `pkg/audio/verify/qa.blood:20-23,230-235`, `pkg/mcp/README.md:14-15`, `pkg/README.md`, `skills/blood/SKILL.md:10,44,95,144,209-216`, `docs/guide/ffi.md:1-5`.
+- Audited files: `docs/research/*.md` dated 2026-12-27 (all 19; warning check lines 3–5).
+- Local toolchain observation 2026-12-27: `blood --version` → `blood 0.0.24`; `clang`, `rustc`, `cargo`, `node`, `ffmpeg` not on `PATH`.
